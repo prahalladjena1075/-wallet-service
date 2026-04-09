@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallet Service</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        .card { border: 1px solid #ccc; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        input, select, button { padding: 8px; margin: 5px; width: calc(100% - 20px); }
+        button { background-color: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        .result { margin-top: 10px; padding: 10px; background: #f4f4f4; border-radius: 4px; }
+        .error { color: red; }
+        .success { color: green; }
+        h2 { margin-top: 0; }
+    </style>
+</head>
+<body>
+    <h1>Wallet Service Demo</h1>
+
+    <div class="card">
+        <h2>Create / Deposit / Withdraw</h2>
+        <input type="text" id="walletId" placeholder="Wallet UUID (leave empty for random)" />
+        <select id="operationType">
+            <option value="DEPOSIT">DEPOSIT</option>
+            <option value="WITHDRAW">WITHDRAW</option>
+        </select>
+        <input type="number" id="amount" placeholder="Amount" step="0.01" />
+        <button onclick="sendTransaction()">Execute</button>
+        <div id="transactionResult" class="result"></div>
+    </div>
+
+    <div class="card">
+        <h2>Get Balance</h2>
+        <input type="text" id="getWalletId" placeholder="Wallet UUID" />
+        <button onclick="getBalance()">Check Balance</button>
+        <div id="balanceResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/v1';
+
+        async function sendTransaction() {
+            let walletId = document.getElementById('walletId').value.trim();
+            if (!walletId) {
+                walletId = crypto.randomUUID();
+                document.getElementById('walletId').value = walletId;
+            }
+            const operationType = document.getElementById('operationType').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+
+            if (isNaN(amount) || amount <= 0) {
+                showError('transactionResult', 'Amount must be a positive number');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/wallet`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ walletId, operationType, amount })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    showError('transactionResult', data.error || 'Transaction failed');
+                } else {
+                    showSuccess('transactionResult', `Success! New balance: ${data.balance}`);
+                }
+            } catch (err) {
+                showError('transactionResult', err.message);
+            }
+        }
+
+        async function getBalance() {
+            const walletId = document.getElementById('getWalletId').value.trim();
+            if (!walletId) {
+                showError('balanceResult', 'Please enter a wallet UUID');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE}/wallets/${walletId}`);
+                const data = await response.json();
+                if (!response.ok) {
+                    showError('balanceResult', data.error || 'Wallet not found');
+                } else {
+                    showSuccess('balanceResult', `Balance: ${data.balance}`);
+                }
+            } catch (err) {
+                showError('balanceResult', err.message);
+            }
+        }
+
+        function showSuccess(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = `<span class="success"> ${message}</span>`;
+        }
+
+        function showError(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = `<span class="error"> ${message}</span>`;
+        }
+    </script>
+</body>
+</html>
